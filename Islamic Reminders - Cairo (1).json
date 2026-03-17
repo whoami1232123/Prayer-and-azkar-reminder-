@@ -1,0 +1,604 @@
+{
+  "name": "Islamic Reminders - Cairo",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "1 0 * * *"
+            }
+          ]
+        }
+      },
+      "id": "865d573a-0839-48b2-be1c-aa6161333a53",
+      "name": "⏰ Fetch Prayer Times Daily (00:01)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        4064,
+        2944
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.aladhan.com/v1/timings/' + $now.format('DD-MM-YYYY') + '?latitude=30.0444&longitude=31.2357&method=5' }}",
+        "options": {}
+      },
+      "id": "25f6eb3f-d33f-42ba-99ef-969cdb395269",
+      "name": "🌐 Get Cairo Prayer Times",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4288,
+        2944
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const timings = $input.first().json.data.timings;\nconst prayers = {\n  Fajr:    timings.Fajr,\n  Dhuhr:   timings.Dhuhr,\n  Asr:     timings.Asr,\n  Maghrib: timings.Maghrib,\n  Isha:    timings.Isha\n};\nfor (const key in prayers) {\n  prayers[key] = prayers[key].split(' ')[0];\n}\nconst staticData = $getWorkflowStaticData('global');\nstaticData.prayerTimesCairo = prayers;\nstaticData.lastFetchedCairo = new Date().toDateString();\nreturn [{ json: { status: 'Cairo prayer times stored', times: prayers } }];"
+      },
+      "id": "dfcc6e2e-c1f3-419e-b74b-cc7d5c72b760",
+      "name": "💾 Store Cairo Times",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4512,
+        2944
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "* * * * *"
+            }
+          ]
+        }
+      },
+      "id": "fee055cd-2db1-40a1-a6d2-c35fbd8d8569",
+      "name": "⏱️ Check Every Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        4064,
+        3168
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 4 * * *"
+            }
+          ]
+        }
+      },
+      "id": "db4c9d21-badd-4a0a-b542-00e632895516",
+      "name": "🌅 Azkar Al-Sabah - Cairo (04:30)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        4064,
+        3616
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 16 * * *"
+            }
+          ]
+        }
+      },
+      "id": "da3855b2-3e94-4f29-aee8-6f6e45aff74e",
+      "name": "🌇 Azkar Al-Masa'a - Cairo (16:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        4064,
+        3392
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "5936e966-98af-41ad-ab6d-fed6b62ba02c",
+      "name": "🤲 Daily Dua Trigger (08:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        4064,
+        3840
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const nowUtc = new Date();\nconst offset = 2 * 60; // UTC+2 Cairo (change to 3 in summer DST)\nconst local = new Date(nowUtc.getTime() + offset * 60 * 1000);\nconst currentTime = String(local.getUTCHours()).padStart(2,'0') + ':' + String(local.getUTCMinutes()).padStart(2,'0');\n\nconst staticData = $getWorkflowStaticData('global');\nconst rawPrayers = staticData.prayerTimesCairo || {};\n\nfunction normalize(t) {\n  if (!t) return '';\n  const clean = t.split(' ')[0].trim();\n  const [h, m] = clean.split(':');\n  return String(parseInt(h)).padStart(2,'0') + ':' + String(parseInt(m)).padStart(2,'0');\n}\n\nconst prayers = {};\nfor (const [k, v] of Object.entries(rawPrayers)) {\n  prayers[k] = normalize(v);\n}\n\nconst arabicNames = { Fajr:'الفجر', Dhuhr:'الظهر', Asr:'العصر', Maghrib:'المغرب', Isha:'العشاء' };\nconst emojis     = { Fajr:'🌅', Dhuhr:'☀️', Asr:'🌤️', Maghrib:'🌇', Isha:'🌙' };\nconst duas       = {\n  Fajr:    'اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور.',\n  Dhuhr:   'اللهم اجعلنا ممن يقيم الصلاة ويؤتي الزكاة.',\n  Asr:     'اللهم اغفر لنا ذنوبنا وكفر عنا سيئاتنا وتوفنا مع الأبرار.',\n  Maghrib: 'اللهم هذا إقبال ليلك وإدبار نهارك وأصوات دعاتك، فاغفر لي.',\n  Isha:    'اللهم بك أمسينا وبك أصبحنا وبك نحيا وبك نموت وإليك المصير.'\n};\n\nfor (const [prayer, time] of Object.entries(prayers)) {\n  if (time === currentTime) {\n    const msg = emojis[prayer] + ' *حان وقت صلاة ' + arabicNames[prayer] + '* 🇪🇬 القاهرة\\n\\n' +\n      '⏰ الوقت: ' + currentTime + '\\n\\n' +\n      '🤲 ' + duas[prayer] + '\\n\\n' +\n      '_حافظ على الصلاة، الصلاة نور_';\n    return [{ json: { matched: true, city: 'Cairo', prayer, time: currentTime, message: msg } }];\n  }\n}\n\nreturn [{ json: { matched: false, debug_currentTime: currentTime, debug_storedTimes: prayers } }];"
+      },
+      "id": "a0bb6f68-a551-4945-8f49-6a82aa85bb11",
+      "name": "🔍 Check Cairo Prayer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4288,
+        3168
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "matched-condition",
+              "leftValue": "={{ $json.matched }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "86e9d21e-2b13-4938-a79a-c81161215d8c",
+      "name": "❓ Cairo Match?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4512,
+        3168
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evolution.yourwebsite/message/sendText/instantname",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "apikey",
+              "value": "YourApi"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "number",
+              "value": "=groupnumber/personnumber"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.message }}"
+            },
+            {
+              "name": "delay",
+              "value": "={{ 1200 }}"
+            },
+            {
+              "name": "linkPreview",
+              "value": "={{ false }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4736,
+        3168
+      ],
+      "id": "4a997b51-d02b-472b-8db2-75dc439a0f5c",
+      "name": "📲 Send Prayer (Cairo)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const azkar = `🌅 *أذكار الصباح* \\n\\n` +\n  `_أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له_\\n\\n` +\n  `1️⃣ *آية الكرسي* - (مرة واحدة)\\n` +\n  `اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ...\\n\\n` +\n  `2️⃣ *سورة الإخلاص والمعوذتين* - (3 مرات)\\n\\n` +\n  `3️⃣ *أصبحنا وأصبح الملك لله* - (مرة)\\n` +\n  `أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ\\n\\n` +\n  `4️⃣ *اللهم بك أصبحنا* - (مرة)\\n` +\n  `اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ\\n\\n` +\n  `5️⃣ *سيد الاستغفار* - (مرة)\\n` +\n  `اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ.\\n\\n` +\n  `6️⃣ *التسبيح* - (3×33)\\n` +\n  `سبحان الله | الحمد لله | الله أكبر\\n\\n` +\n  `7️⃣ *الصلاة على النبي* ﷺ - (10 مرات)\\n` +\n  `اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ\\n\\n` +\n  `━━━━━━━━━━━━━━━━━\\n` +\n  `_من قال أذكار الصباح حُفظ حتى المساء_ 🤲`;\nreturn [{ json: { message: azkar } }];"
+      },
+      "id": "766e2366-4288-4ce6-bf19-989e6efcd688",
+      "name": "📝 Build Azkar Al-Sabah (AD)2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4288,
+        3616
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const azkar = `🌇 *أذكار المساء* 🇦🇪 \\n\\n` +\n  `_أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له_\\n\\n` +\n  `1️⃣ *آية الكرسي* - (مرة واحدة)\\n` +\n  `اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ...\\n\\n` +\n  `2️⃣ *سورة الإخلاص والمعوذتين* - (3 مرات)\\n\\n` +\n  `3️⃣ *أمسينا وأمسى الملك لله* - (مرة)\\n` +\n  `أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ\\n\\n` +\n  `4️⃣ *اللهم بك أمسينا* - (مرة)\\n` +\n  `اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ\\n\\n` +\n  `5️⃣ *سيد الاستغفار* - (مرة)\\n` +\n  `اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ\\n\\n` +\n  `6️⃣ *التسبيح* - (3×33)\\n` +\n  `سبحان الله | الحمد لله | الله أكبر\\n\\n` +\n  `7️⃣ *الصلاة على النبي* ﷺ - (10 مرات)\\n` +\n  `اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ\\n\\n` +\n  `8️⃣ *دعاء المساء*\\n` +\n  `اللَّهُمَّ مَا أَمْسَى بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ، فَمِنْكَ وَحْدَكَ لَا شَرِيكَ لَكَ، فَلَكَ الْحَمْدُ وَلَكَ الشُّكْرُ\\n\\n` +\n  `━━━━━━━━━━━━━━━━━\\n` +\n  `_من قال أذكار المساء حُفظ حتى الصباح_ 🤲`;\nreturn [{ json: { message: azkar } }];"
+      },
+      "id": "bb26ca34-dbf6-444e-8609-c375b7799e0c",
+      "name": "📝 Build Azkar Al-Masa'a (AD)2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4288,
+        3392
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evolution.yourwebsite/message/sendText/instantname",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "apikey",
+              "value": "YourApi"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "number",
+              "value": "=groupnumber/personnumber"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.message }}"
+            },
+            {
+              "name": "delay",
+              "value": "={{ 1200 }}"
+            },
+            {
+              "name": "linkPreview",
+              "value": "={{ false }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4512,
+        3392
+      ],
+      "id": "f3f80ed6-8462-41f9-802a-03e89999f327",
+      "name": "📲 Send whats"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evolution.yourwebsite/message/sendText/instantname",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "apikey",
+              "value": "YourApi"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "number",
+              "value": "=groupnumber/personnumber"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.message }}"
+            },
+            {
+              "name": "delay",
+              "value": "={{ 1200 }}"
+            },
+            {
+              "name": "linkPreview",
+              "value": "={{ false }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4512,
+        3616
+      ],
+      "id": "7dfa617c-f0d2-4bf8-869d-d80a5b3bd659",
+      "name": "📲 Send whats1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evolution.yourwebsite/message/sendText/instantname",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "apikey",
+              "value": "YourApi"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "number",
+              "value": "=groupnumber/personnumber"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.message }}"
+            },
+            {
+              "name": "delay",
+              "value": "={{ 1200 }}"
+            },
+            {
+              "name": "linkPreview",
+              "value": "={{ false }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4288,
+        3840
+      ],
+      "id": "c3fb54c2-0e94-4f2c-94bd-d2410ec225a4",
+      "name": "📲 Send whats3"
+    },
+    {
+      "parameters": {
+        "content": "##Get the Praying times ",
+        "height": 272,
+        "width": 1648
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3520,
+        2864
+      ],
+      "id": "831db947-d73d-450c-8206-98da9ac7964d",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "##Compare between the current time and the praying time ",
+        "height": 192,
+        "width": 1648,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3520,
+        3152
+      ],
+      "id": "6a973668-b251-4d6f-b9a6-b36c7a08f5ef",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "##Send Azkar Al Masaa",
+        "height": 208,
+        "width": 1648
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3520,
+        3360
+      ],
+      "id": "227f4290-7337-4c12-9584-f518f74df5f3",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "##Send Azkar al sabah ",
+        "height": 192,
+        "width": 1648,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3520,
+        3568
+      ],
+      "id": "617381d7-bd6e-415d-8ee8-c75fd2a41435",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "##Send Doaa al rezk on morning ",
+        "height": 208,
+        "width": 1648
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3520,
+        3792
+      ],
+      "id": "fab285b2-a9e8-482e-8b71-2125a0732db1",
+      "name": "Sticky Note4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "⏰ Fetch Prayer Times Daily (00:01)": {
+      "main": [
+        [
+          {
+            "node": "🌐 Get Cairo Prayer Times",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🌐 Get Cairo Prayer Times": {
+      "main": [
+        [
+          {
+            "node": "💾 Store Cairo Times",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⏱️ Check Every Minute": {
+      "main": [
+        [
+          {
+            "node": "🔍 Check Cairo Prayer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🌅 Azkar Al-Sabah - Cairo (04:30)": {
+      "main": [
+        [
+          {
+            "node": "📝 Build Azkar Al-Sabah (AD)2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🌇 Azkar Al-Masa'a - Cairo (16:00)": {
+      "main": [
+        [
+          {
+            "node": "📝 Build Azkar Al-Masa'a (AD)2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🤲 Daily Dua Trigger (08:00)": {
+      "main": [
+        [
+          {
+            "node": "📲 Send whats3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🔍 Check Cairo Prayer": {
+      "main": [
+        [
+          {
+            "node": "❓ Cairo Match?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "❓ Cairo Match?": {
+      "main": [
+        [
+          {
+            "node": "📲 Send Prayer (Cairo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📝 Build Azkar Al-Sabah (AD)2": {
+      "main": [
+        [
+          {
+            "node": "📲 Send whats1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "📝 Build Azkar Al-Masa'a (AD)2": {
+      "main": [
+        [
+          {
+            "node": "📲 Send whats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timeSavedPerExecution": 2
+  },
+  "versionId": "3efd5c0d-93b1-4700-80cc-fe306cc81604",
+  "meta": {
+    "instanceId": "e8886b70347bbbb959b6b4ed7fad189f25dc155c8969750046d90001817b3f86"
+  },
+  "id": "GsFXivEuXPBZDE1n",
+  "tags": []
+}
